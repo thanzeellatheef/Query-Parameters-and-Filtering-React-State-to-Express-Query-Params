@@ -21,34 +21,67 @@
 // (GET /api/threads?search=react&sort=newest); changing the sort refetches
 // immediately with the new sort in the URL.
 // ─────────────────────────────────────────────────────────────
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getThreads } from "../services/threads.service";
 import SearchBar from "./SearchBar.jsx";
 import SortDropdown from "./SortDropdown.jsx";
 
 export default function ThreadList() {
-  // TODO: add search + sort state and debounce the search value.
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  const { data, isPending, isError, error } = useQuery({
-    queryKey: ["threads"], // TODO: make dynamic → ["threads", { search: debouncedSearch, sort }]
-    queryFn: getThreads, // TODO: ({ queryKey }) => getThreads(queryKey[1])
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const filters = {
+    search: debouncedSearch,
+    sort,
+  };
+
+  const {
+    data,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["threads", filters],
+    queryFn: () => getThreads(filters),
+    placeholderData: keepPreviousData,
   });
 
   return (
     <div>
       <div className="filters">
-        {/* TODO: wire value + onChange to your state */}
-        <SearchBar value="" onChange={() => {}} />
-        <SortDropdown value="newest" onChange={() => {}} />
+        <SearchBar
+          value={search}
+          onChange={setSearch}
+        />
+
+        <SortDropdown
+          value={sort}
+          onChange={setSort}
+        />
       </div>
 
-      {isError && <p className="err">Error: {error.message}</p>}
+      {isError && (
+        <p className="err">
+          Error: {error.message}
+        </p>
+      )}
 
       {isPending ? (
-        <p>Loading threads…</p>
+        <p>Loading threads...</p>
       ) : (
         <ul className="threads">
-          {data.map((t) => (
+          {data?.map((t) => (
             <li className="card" key={t.id}>
               <h3>{t.title}</h3>
               <p>{t.body}</p>
